@@ -16,6 +16,10 @@
 <body>
     <div id="map"></div>
 
+    <div id="utcClock">
+        00:00:00 UTC
+    </div>
+
     <!-- Bottom Actions -->
     <div id="bottomActions">
        <div class="action" onclick="window.location.href = `../../../`">
@@ -97,6 +101,13 @@
         <div class="settingsOption checkbox">
             <input type="checkbox" id="label_rate" onchange="verifyCheckBoxes()"> Razão de Subida / Descida
         </div>
+
+        <div class="hl"></div>
+        <h4>Developer Mode</h4>
+        <div class="settingsOption checkbox">
+            <input type="checkbox" id="checkbox_devMode"> Ativado
+        </div>
+
         <button onclick="saveSettings()">Salvar Alterações</button>
     </div>
 

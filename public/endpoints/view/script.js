@@ -11,6 +11,8 @@ initializeView()
 const existingFlights = new Map()
 const existingMarkers = new Map()
 
+let locationMarker
+
 async function initializeView() {
   if (viewMode === "airport") {
     try {
@@ -24,12 +26,12 @@ async function initializeView() {
         center: [lon, lat],
         zoom: 10,
       });
-      const marker = document.createElement('img')
-      marker.src = "../../../assets/mapPoint.png"
-      marker.style.width = "20px"
-      marker.style.height = "20px"
+      locationMarker = document.createElement('img')
+      locationMarker.src = "../../../assets/mapPoint.png"
+      locationMarker.style.width = "20px"
+      locationMarker.style.height = "20px"
       new maplibregl.Marker({
-        element: marker
+        element: locationMarker
       })
       .setLngLat([lon, lat])
       .addTo(map);
@@ -64,12 +66,12 @@ async function initializeView() {
         center: [lon, lat],
         zoom: 10,
     });
-      const marker = document.createElement('img')
-      marker.src = "../../../assets/mapPoint.png"
-      marker.style.width = "20px"
-      marker.style.height = "20px"
+      locationMarker = document.createElement('img')
+      locationMarker.src = "../../../assets/mapPoint.png"
+      locationMarker.style.width = "20px"
+      locationMarker.style.height = "20px"
       new maplibregl.Marker({
-        element: marker
+        element: locationMarker
       })
       .setLngLat([lon, lat])
       .addTo(map);
@@ -77,6 +79,11 @@ async function initializeView() {
 
   const settings = JSON.parse(localStorage.getItem('settings'))
   dist = settings.radar_radius
+
+  if (settings.show_marker == false) {
+    if (locationMarker) locationMarker.remove()
+      locationMarker = ""
+  }
 
   const updateTimer = 4500
   if (lon != null && lat != null) {
@@ -86,18 +93,46 @@ async function initializeView() {
     }, updateTimer);
   }
 
-map.on('zoom', () => {
-    const zoom = map.getZoom()
-    const scale = Math.min(Math.pow(2, (zoom - 10) / 2), 2)
+  // Settings Loader
+  if (settings.dev_mode == true) {
+    map.on('contextmenu', (e) => {
+      const { lng, lat } = e.lngLat
 
-    existingMarkers.forEach(marker => {
-        const line = marker.getElement().querySelector('.airplane_line')
-        const height = 35 * scale
+      console.log(`
+        Lat: ${lat}
+        Lon: ${lng}
+        Coords: ${lng}, ${lat}
+      `)
 
-        line.style.height = `${height}px`
-        line.style.top = `${-height / 2}px`
     })
-})
+  }
+
+  map.on('zoom', () => {
+      const zoom = map.getZoom()
+      const scale = Math.min(Math.pow(2, (zoom - 10) / 2), 2)
+
+      existingMarkers.forEach(marker => {
+          const line = marker.getElement().querySelector('.airplane_line')
+          const height = 35 * scale
+
+          line.style.height = `${height}px`
+          line.style.top = `${-height / 2}px`
+      })
+  })
+  map.dragRotate.disable();
+  map.keyboard.disable();
+  map.touchZoomRotate.disableRotation();
+  utcClock()
+}
+
+function utcClock() {
+  const clockDiv = document.getElementById('utcClock')
+
+  setInterval(() => {
+    const now = new Date()
+
+    clockDiv.innerHTML = `${now.getUTCHours().toLocaleString('pt-PT', {minimumIntegerDigits:2})}:${now.getUTCMinutes().toLocaleString('pt-PT', {minimumIntegerDigits:2})}:${now.getUTCSeconds().toLocaleString('pt-PT', {minimumIntegerDigits:2})} UTC`
+  }, 1000);
 }
 
 async function getFlights() {
@@ -271,7 +306,8 @@ if (!localStorage.getItem('settings')) {
     "radar_radius": 25,
     "planes_icon": "icon",
     "show_marker": true,
-    "label_info": ["callsign", "model", "selected_altitude"]
+    "label_info": ["callsign", "model", "selected_altitude"],
+    "dev_mode": false,
   }
 
   localStorage.setItem('settings', JSON.stringify(defaultSettings))
@@ -287,6 +323,7 @@ function showSettings() {
     settingsWidget.querySelector('#radar_range').value = settings.radar_radius
     settingsWidget.querySelector('#planes_icon').value = settings.planes_icon
     settingsWidget.querySelector('#checkbox_showLocation').checked = settings.show_marker
+    settingsWidget.querySelector('#checkbox_devMode').checked = settings.dev_mode
 
     settings.label_info.forEach(element_setting => {
       settingsWidget.querySelector(`#label_${element_setting}`).checked = true
@@ -330,18 +367,50 @@ function saveSettings() {
     "radar_radius": settingsWidget.querySelector('#radar_range').value,
     "planes_icon": settingsWidget.querySelector('#planes_icon').value,
     "show_marker": settingsWidget.querySelector('#checkbox_showLocation').checked,
-    "label_info": labelsInfo
+    "label_info": labelsInfo,
+    "dev_mode": settingsWidget.querySelector('#checkbox_devMode').checked,
   }
   
   localStorage.setItem('settings', JSON.stringify(newSettings))
 
   settingsWidget.style.display = "none"
+  updateRadar()
 }
 
 function updateRadar() {
   const settings = JSON.parse(localStorage.getItem('settings'))
 
+  dist = settings.radar_radius
 
+  if (settings.show_marker == false) {
+    if (locationMarker) locationMarker.remove()
+      locationMarker = ""
+  } else {
+    if (!locationMarker) {
+      locationMarker = document.createElement('img')
+      locationMarker.src = "../../../assets/mapPoint.png"
+      locationMarker.style.width = "20px"
+      locationMarker.style.height = "20px"
+      new maplibregl.Marker({
+        element: locationMarker
+      })
+      .setLngLat([lon, lat])
+      .addTo(map);
+    }
+  }
+
+  if (settings.dev_mode == true) {
+    map.on('contextmenu', (e) => {
+      const { lng, lat } = e.lngLat
+
+      console.log(`
+        Lat: ${lat}
+        Lon: ${lng}
+        Coords: ${lng}, ${lat}
+      `)
+
+    })
+  }
 }
 
 // Radius
@@ -359,7 +428,7 @@ function drawRadius(radius) {
     return
   }, radiusTimer);
   const options = {
-    steps: 85,
+    steps: 100,
     units: "nauticalmiles"
   }
   const circle = turf.circle([lon, lat], radius, options)

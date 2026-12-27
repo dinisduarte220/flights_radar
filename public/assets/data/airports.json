@@ -1,0 +1,25 @@
+[
+    {
+        "icao": "LPPT",
+        "iata": "lis",
+        "name": "Lisboa - Humberto Delgado",
+        "details": {
+            "rwys": [
+                {
+                    "id": "02",
+                    "hdg": 22,
+                    "elev": 331
+                },
+                {
+                    "id": "20",
+                    "hdg": 202,
+                    "elev": 347
+                }
+            ],
+            "location": {
+                "lon": 38.781300,
+                "lat": -9.135920
+            }
+        }
+    }
+]
