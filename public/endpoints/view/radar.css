@@ -1,0 +1,41 @@
+/* Zero-size anchor: the symbol sits exactly on the aircraft position */
+.es_target {
+  width: 0;
+  height: 0;
+  color: #8f897d;               /* unconcerned traffic */
+}
+.es_target.assumed { color: #9ce09c; z-index: 2; }
+
+.es_svg {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.3;
+}
+.es_trail  { stroke: #0a98d6; }
+.es_leader { stroke: #b4b6b8; stroke-width: 1; }
+.es_nose   { stroke-width: 2.5; }
+.es_symbol { cursor: pointer; }
+.es_hit    { stroke: none; fill: transparent; }
+.es_dot    { fill: currentColor; }
+.es_ring, .es_square { display: none; }
+.assumed .es_ring { display: inline; }
+.ground .es_square { display: inline; }
+.ground circle:not(.es_hit, .es_dot), .ground .es_nose { display: none; }
+
+.es_tag {
+  position: absolute;
+  font: 12px/1.05 Consolas, "Lucida Console", Menlo, monospace;
+  white-space: nowrap;
+  cursor: move;
+  touch-action: none;
+}
+.es_tag div { font-family: inherit; }   /* beats the global "*" font rule */
+.es_emergency { color: #ff3b30; font-weight: bold; }
+
+body.radar_mode #map { background: #46494d; }
+body.radar_mode #utcClock,
+body.radar_mode #bottomActions { border-radius: 2px; }
