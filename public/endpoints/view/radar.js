@@ -65,7 +65,7 @@ function createTarget(icao) {
     <svg class="es_svg" width="1" height="1">
       <line class="es_trail"/>
       <line class="es_leader"/>
-      <line class="es_nose" y1="-4" y2="-10"/>
+      <line class="es_nose" y1="4" y2="10"/>
       <g class="es_symbol">
         <circle class="es_hit" r="10"/>
         <circle r="4.5"/>
@@ -116,9 +116,9 @@ function paintTarget(el, f) {
   const heading = f.track ?? f.heading
   const rad = heading * Math.PI / 180
   const length = Math.min((f.ground_speed || 0) / 10, 60)
-  const trail = el.querySelector('.es_trail')     // behind the aircraft
-  trail.setAttribute('x2', -Math.sin(rad) * length)
-  trail.setAttribute('y2', Math.cos(rad) * length)
+  const trail = el.querySelector('.es_trail')     // ahead of the aircraft
+  trail.setAttribute('x2', Math.sin(rad) * length)
+  trail.setAttribute('y2', -Math.cos(rad) * length)
   el.querySelector('.es_nose').setAttribute('transform', `rotate(${heading})`)
 
   el.querySelector('.es_tag').replaceChildren(...tagLines(f).map(text => {
@@ -164,4 +164,44 @@ const saveIconSettings = saveSettings
 saveSettings = function () {
   saveIconSettings()
   updateFlights()
+}
+
+// ---------- Smooth movement (both modes) ----------
+const positionAge = new Map()   // seconds since each aircraft's last position
+const frames = new WeakMap()    // one running animation per marker
+
+const fetchFlights = getFlightsData
+getFlightsData = async function (...args) {
+  const data = await fetchFlights(...args)
+  data.ac?.forEach(a => positionAge.set(a.hex, a.seen_pos ?? 0))
+  return data
+}
+
+animateFlight = function (marker, startLat, startLon, targetLat, targetLon, duration) {
+  // Without this MapLibre snaps to whole pixels, so slow targets move in steps
+  marker.setSubpixelPositioning(true)
+
+  // Aim where the aircraft should be when this animation ends
+  const travel = duration + 500
+  const icao = [...existingMarkers].find(([, m]) => m === marker)?.[0]
+  const f = existingFlights.get(icao)
+  let lat = targetLat, lon = targetLon
+  if (f && f.ground_speed && f.track != null) {
+    const seconds = Math.min(positionAge.get(icao) ?? 0, 15) + travel / 1000
+    const degrees = f.ground_speed * seconds / 3600 / 60   // 1 NM = 1 arc minute
+    const rad = f.track * Math.PI / 180
+    lat += degrees * Math.cos(rad)
+    lon += degrees * Math.sin(rad) / Math.cos(targetLat * Math.PI / 180)
+  }
+
+  // Start where the marker is now, so it never jumps back to an old fix
+  cancelAnimationFrame(frames.get(marker))
+  const from = marker.getLngLat()
+  const startTime = performance.now()
+  function step(now) {
+    const progress = Math.max(0, Math.min((now - startTime) / travel, 1))
+    marker.setLngLat([from.lng + (lon - from.lng) * progress, from.lat + (lat - from.lat) * progress])
+    if (progress < 1) frames.set(marker, requestAnimationFrame(step))
+  }
+  frames.set(marker, requestAnimationFrame(step))
 }
